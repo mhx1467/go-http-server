@@ -19,27 +19,30 @@ func main() {
 	currentLine := ""
 	content := make([]byte, TARGET_N_BYTES)
 	for {
-		_, err = messagesFile.Read(content)
+		n, err := messagesFile.Read(content)
+
+		if n > 0 {
+			stringMessage := string(content[:n])
+			parts := strings.Split(stringMessage, "\n")
+
+			for i := 0; i < len(parts)-1; i++ {
+				currentLine += parts[i]
+				fmt.Printf("read: %s\n", currentLine)
+				currentLine = ""
+			}
+
+			currentLine += parts[len(parts)-1]
+		}
+
 		if err != nil {
 			if err == io.EOF {
 				break
 			}
 			log.Fatal(err)
 		}
+	}
 
-		stringMessage := string(content[:TARGET_N_BYTES])
-		parts := strings.Split(stringMessage, "\n")
-
-		if len(parts) == 1 {
-			currentLine += strings.Join(parts, " ")
-			continue
-		}
-
-		for _, part := range parts[:len(parts)-1] {
-			currentLine += part
-		}
-
+	if currentLine != "" {
 		fmt.Printf("read: %s\n", currentLine)
-		currentLine = parts[len(parts)-1]
 	}
 }
