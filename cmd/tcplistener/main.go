@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"os"
+	"net"
 	"strings"
 )
 
@@ -51,16 +51,25 @@ func getLinesChannel(f io.ReadCloser) <-chan string {
 }
 
 func main() {
-
-	messagesFile, err := os.Open("messages.txt")
+	listener, err := net.Listen("tcp", "127.0.0.1:42069")
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer messagesFile.Close()
+	defer listener.Close()
 
-	messageChan := getLinesChannel(messagesFile)
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			log.Fatal(err)
+		}
 
-	for m := range messageChan {
-		fmt.Printf("read: %s", m)
+		fmt.Println("User connection has been accepted.")
+
+		dataChan := getLinesChannel(conn)
+		for m := range dataChan {
+			fmt.Printf("read: %s", m)
+		}
+
+		fmt.Println("User connection has been closed")
 	}
 }
