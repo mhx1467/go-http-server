@@ -8,6 +8,16 @@ import (
 	"unicode"
 )
 
+const BUFF_SIZE = 8
+const CRLF = "\r\n"
+
+type RequestParserState int
+
+const (
+	StateInit RequestParserState = iota
+	StateDone
+)
+
 type RequestLine struct {
 	HttpVersion   string
 	RequestTarget string
@@ -16,9 +26,32 @@ type RequestLine struct {
 
 type Request struct {
 	RequestLine RequestLine
+	ParserState RequestParserState
 }
 
-const CLRF = "\r\n"
+func (r *Request) parse(data []byte) (int, error) {
+	switch r.ParserState {
+	case StateInit:
+		requestLine, n, err := parseRequestLine(data)
+		if err != nil {
+			return 0, err
+		}
+
+		if n == 0 {
+			return 0, nil
+		}
+
+		// right now we only care about request-line; therefore we are done after successfully parsing first line of the message
+		r.RequestLine = *requestLine
+		r.ParserState = StateDone
+
+		return n, nil
+	case StateDone:
+		return 0, fmt.Errorf("trying to read data with parser in done state")
+	}
+
+	return 0, fmt.Errorf("unknown parser state encountered")
+}
 
 func requestLineFromString(str string) (*RequestLine, error) {
 	requestLineParts := strings.Split(str, " ")
@@ -51,35 +84,72 @@ func requestLineFromString(str string) (*RequestLine, error) {
 	return &parsedRequestLine, nil
 }
 
-func parseRequestLine(data []byte) (*RequestLine, error) {
-	idx := bytes.Index(data, []byte(CLRF))
+func parseRequestLine(data []byte) (requestLine *RequestLine, n int, err error) {
+	idx := bytes.Index(data, []byte(CRLF))
 	if idx == -1 {
-		return nil, fmt.Errorf("Could not find CRLF in request-line")
+		// assuming data is a stream, we are not returning error here, as we can possibly get CRLF in next batch
+		return nil, 0, nil
 	}
 
 	// idx holds position of first CRLF representing end of first line in valid request-line
 	requestLineText := string(data[:idx])
-	requestLine, err := requestLineFromString(requestLineText)
+	requestLine, err = requestLineFromString(requestLineText)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
+	bytesRead := len(data[:idx]) + len(CRLF)
 
-	return requestLine, nil
+	return requestLine, bytesRead, nil
 }
 
 func RequestFromReader(reader io.Reader) (*Request, error) {
-	content, err := io.ReadAll(reader)
-	if err != nil {
-		return nil, err
-	}
-
-	requestLine, err := parseRequestLine(content)
-	if err != nil {
-		return nil, err
-	}
-
 	request := Request{
-		RequestLine: *requestLine,
+		RequestLine: RequestLine{},
+		ParserState: StateInit,
+	}
+
+	buff := make([]byte, BUFF_SIZE)
+	// first spot where we can put data in buffer; how much data we read in given iteration; how much data we parsed in given iteration
+	indexToRead, bytesRead, bytesParsed := 0, 0, 0
+	var err error
+
+	for {
+		// check if we have enough space in buffer for another raw data read; if not double it in size, and copy all existing data
+		if indexToRead == len(buff) {
+			newBuff := make([]byte, len(buff)*2)
+			copy(newBuff, buff)
+			buff = newBuff
+		}
+
+		// read raw data to buffer starting from indexToRead; in case of incomplete stream, parser will not update request state, and we will grow data in buffer
+		bytesRead, err = reader.Read(buff[indexToRead:])
+		readError := err
+		if readError != nil && readError != io.EOF {
+			return nil, err
+		}
+		indexToRead += bytesRead
+
+		bytesParsed, err = request.parse(buff[:indexToRead])
+		if err != nil {
+			return nil, err
+		}
+
+		// at that point we should parse all of raw data that we have in buffer; we can re-allocate it back to the smallest possible unit
+		if bytesParsed > 0 {
+			copy(buff, buff[bytesParsed:indexToRead])
+			indexToRead -= bytesParsed
+		}
+
+		if request.ParserState == StateDone {
+			break
+		}
+
+		if readError == io.EOF {
+			if request.ParserState != StateDone {
+				return nil, fmt.Errorf("incomplete request: EOF before request was fully parsed")
+			}
+			break
+		}
 	}
 
 	return &request, nil
