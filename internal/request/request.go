@@ -103,7 +103,7 @@ func parseRequestLine(data []byte) (requestLine *RequestLine, n int, err error) 
 }
 
 func RequestFromReader(reader io.Reader) (*Request, error) {
-	request := Request{
+	request := &Request{
 		RequestLine: RequestLine{},
 		ParserState: StateInit,
 	}
@@ -152,5 +152,5 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 		}
 	}
 
-	return &request, nil
+	return request, nil
 }
