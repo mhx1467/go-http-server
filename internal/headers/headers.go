@@ -3,6 +3,7 @@ package headers
 import (
 	"bytes"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -12,6 +13,8 @@ import (
 type Headers map[string]string
 
 const FIELD_LINE_PARTS_SEP = ":"
+
+var FIELD_NAME_REGEX = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+\\-.^_`|~]+$")
 
 func NewHeaders() Headers {
 	return make(Headers)
@@ -28,7 +31,13 @@ func parseFieldName(name string) (string, error) {
 		}
 	}
 
-	return name, nil
+	if match := FIELD_NAME_REGEX.Match([]byte(name)); !match {
+		return "", fmt.Errorf("Invalid field name. Refer RFC 9110 section 5.1 and 5.6.2 for valid field-name format.")
+	}
+
+	lowerCaseName := strings.ToLower(name)
+
+	return lowerCaseName, nil
 }
 func parseFieldValue(value string) (string, error) {
 	return strings.TrimSpace(value), nil

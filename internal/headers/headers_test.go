@@ -16,7 +16,7 @@ func TestNewHeaders(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, headers)
-		assert.Equal(t, "localhost:42069", headers["Host"])
+		assert.Equal(t, "localhost:42069", headers["host"])
 		assert.Equal(t, len("Host:localhost:42069\r\n"), n)
 		assert.False(t, done)
 	})
@@ -29,7 +29,7 @@ func TestNewHeaders(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, headers)
-		assert.Equal(t, "localhost:42069", headers["Host"])
+		assert.Equal(t, "localhost:42069", headers["host"])
 		assert.Equal(t, len("Host: localhost:42069\r\n"), n)
 		assert.False(t, done)
 	})
@@ -42,7 +42,7 @@ func TestNewHeaders(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, headers)
-		assert.Equal(t, "localhost:42069", headers["Host"])
+		assert.Equal(t, "localhost:42069", headers["host"])
 		assert.Equal(t, len("Host:     localhost:42069     \r\n"), n)
 		assert.False(t, done)
 	})
@@ -55,8 +55,8 @@ func TestNewHeaders(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, headers)
-		assert.Equal(t, "localhost:42069", headers["Host"])
-		assert.Equal(t, "test", headers["User-Agent"])
+		assert.Equal(t, "localhost:42069", headers["host"])
+		assert.Equal(t, "test", headers["user-agent"])
 		assert.Equal(t, len("Host: localhost:42069\r\nUser-Agent: test\r\n"), n)
 		assert.False(t, done)
 	})
@@ -81,7 +81,7 @@ func TestNewHeaders(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, headers)
-		assert.Equal(t, "text/plain", headers["Content-Type"])
+		assert.Equal(t, "text/plain", headers["content-type"])
 		assert.Equal(t, len("Content-Type: text/plain\r\n"), n)
 		assert.False(t, done)
 	})
@@ -94,7 +94,7 @@ func TestNewHeaders(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, headers)
-		assert.Equal(t, "localhost:42069", headers["Host"])
+		assert.Equal(t, "localhost:42069", headers["host"])
 		assert.Equal(t, len("Host: localhost:42069\r\n"), n)
 		assert.False(t, done)
 	})
@@ -107,7 +107,7 @@ func TestNewHeaders(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, headers)
-		assert.Equal(t, "", headers["Host"])
+		assert.Equal(t, "", headers["host"])
 		assert.Equal(t, len("Host:     \r\n"), n)
 		assert.False(t, done)
 	})
@@ -120,7 +120,7 @@ func TestNewHeaders(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, headers)
-		assert.Equal(t, "", headers["Host"])
+		assert.Equal(t, "", headers["host"])
 		assert.Equal(t, len("Host:\r\n"), n)
 		assert.False(t, done)
 	})
@@ -156,6 +156,15 @@ func TestNewHeaders(t *testing.T) {
 	t.Run("Invalid single header - empty field name", func(t *testing.T) {
 		headers := NewHeaders()
 		data := []byte(": localhost:42069\r\n\r\n")
+
+		_, _, err := headers.Parse(data)
+
+		require.Error(t, err)
+	})
+
+	t.Run("Invalid single header - invalid character in field name", func(t *testing.T) {
+		headers := NewHeaders()
+		data := []byte("H@st: localhost:42069\r\n\r\n")
 
 		_, _, err := headers.Parse(data)
 
