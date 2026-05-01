@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -18,6 +19,7 @@ type RequestParserState int
 const (
 	StateInit RequestParserState = iota
 	StateParsingHeaders
+	StateParsingBody
 	StateDone
 )
 
@@ -30,6 +32,7 @@ type RequestLine struct {
 type Request struct {
 	RequestLine RequestLine
 	Headers     headers.Headers
+	Body        []byte
 	ParserState RequestParserState
 }
 
@@ -74,9 +77,30 @@ func (r *Request) singleParse(data []byte) (int, error) {
 			return 0, nil
 		}
 
-		r.ParserState = StateDone
+		r.ParserState = StateParsingBody
 
 		return n, nil
+	case StateParsingBody:
+		contentLength, err := r.Headers.Get("Content-Length")
+		if err != nil || contentLength == "0" || contentLength == "" || len(data) == 0 {
+			r.ParserState = StateDone
+			return 0, nil
+		}
+
+		r.Body = data
+		contentLengthInt, err := strconv.Atoi(contentLength)
+		if err != nil {
+			return 0, err
+		}
+
+		if len(r.Body) < contentLengthInt {
+			return 0, nil
+		} else if len(r.Body) > contentLengthInt {
+			return 0, fmt.Errorf("Total body size is greater than provided Content-Length value")
+		}
+		r.ParserState = StateDone
+		return len(data), nil
+
 	case StateDone:
 		return 0, fmt.Errorf("trying to read data with parser in done state")
 	}

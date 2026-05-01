@@ -17,7 +17,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, headers)
 		assert.Equal(t, "localhost:42069", headers["host"])
-		assert.Equal(t, len("Host:localhost:42069\r\n"), n)
+		assert.Equal(t, len("Host:localhost:42069\r\n\r\n"), n)
 		assert.True(t, done)
 	})
 
@@ -30,7 +30,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, headers)
 		assert.Equal(t, "localhost:42069", headers["host"])
-		assert.Equal(t, len("Host: localhost:42069\r\n"), n)
+		assert.Equal(t, len("Host: localhost:42069\r\n\r\n"), n)
 		assert.True(t, done)
 	})
 
@@ -43,7 +43,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, headers)
 		assert.Equal(t, "localhost:42069", headers["host"])
-		assert.Equal(t, len("Host:     localhost:42069     \r\n"), n)
+		assert.Equal(t, len("Host:     localhost:42069     \r\n\r\n"), n)
 		assert.True(t, done)
 	})
 
@@ -57,7 +57,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NotNil(t, headers)
 		assert.Equal(t, "localhost:42069", headers["host"])
 		assert.Equal(t, "test", headers["user-agent"])
-		assert.Equal(t, len("Host: localhost:42069\r\nUser-Agent: test\r\n"), n)
+		assert.Equal(t, len("Host: localhost:42069\r\nUser-Agent: test\r\n\r\n"), n)
 		assert.True(t, done)
 	})
 
@@ -69,7 +69,8 @@ func TestNewHeaders(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, headers)
-		assert.Equal(t, len("\r\n"), n)
+		// explicit length, as we expect parser to only read single line separator in this case
+		assert.Equal(t, 2, n)
 		assert.True(t, done)
 	})
 
@@ -82,7 +83,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, headers)
 		assert.Equal(t, "text/plain", headers["content-type"])
-		assert.Equal(t, len("Content-Type: text/plain\r\n"), n)
+		assert.Equal(t, len("Content-Type: text/plain\r\n\r\n"), n)
 		assert.True(t, done)
 	})
 
@@ -95,7 +96,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, headers)
 		assert.Equal(t, "localhost:42069", headers["host"])
-		assert.Equal(t, len("Host: localhost:42069\r\n"), n)
+		assert.Equal(t, len("Host: localhost:42069\r\n\r\n"), n)
 		assert.True(t, done)
 	})
 
@@ -108,7 +109,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, headers)
 		assert.Equal(t, "", headers["host"])
-		assert.Equal(t, len("Host:     \r\n"), n)
+		assert.Equal(t, len("Host:     \r\n\r\n"), n)
 		assert.True(t, done)
 	})
 
@@ -121,7 +122,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, headers)
 		assert.Equal(t, "", headers["host"])
-		assert.Equal(t, len("Host:\r\n"), n)
+		assert.Equal(t, len("Host:\r\n\r\n"), n)
 		assert.True(t, done)
 	})
 
@@ -134,7 +135,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, headers)
 		assert.Equal(t, "localhost:42069, 127.0.0.1, 192.168.0.1", headers["host"])
-		assert.Equal(t, len("Host: localhost:42069\r\nHost: 127.0.0.1\r\nHost: 192.168.0.1\r\n"), n)
+		assert.Equal(t, len("Host: localhost:42069\r\nHost: 127.0.0.1\r\nHost: 192.168.0.1\r\n\r\n"), n)
 		assert.True(t, done)
 	})
 

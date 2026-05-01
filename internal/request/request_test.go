@@ -31,90 +31,116 @@ func (cr *chunkReader) Read(p []byte) (n int, err error) {
 }
 
 func TestRequestLineParse(t *testing.T) {
-	// Test: Good GET Request Line
-	reader := &chunkReader{
-		data:            "GET / HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
-		numBytesPerRead: 3,
-	}
-	r, err := RequestFromReader(reader)
-	require.NoError(t, err)
-	require.NotNil(t, r)
-	assert.Equal(t, "GET", r.RequestLine.Method)
-	assert.Equal(t, "/", r.RequestLine.RequestTarget)
-	assert.Equal(t, "1.1", r.RequestLine.HttpVersion)
+	t.Run("Good GET Request Line", func(t *testing.T) {
+		reader := &chunkReader{
+			data:            "GET / HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+			numBytesPerRead: 3,
+		}
 
-	// Test: Good GET Request Line with Path
-	reader = &chunkReader{
-		data:            "GET /coffee HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
-		numBytesPerRead: 1,
-	}
-	r, err = RequestFromReader(reader)
-	require.NoError(t, err)
-	require.NotNil(t, r)
-	assert.Equal(t, "GET", r.RequestLine.Method)
-	assert.Equal(t, "/coffee", r.RequestLine.RequestTarget)
-	assert.Equal(t, "1.1", r.RequestLine.HttpVersion)
+		r, err := RequestFromReader(reader)
 
-	// Test: Good POST Request Line with Path
-	reader = &chunkReader{
-		data:            "POST /coffee HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
-		numBytesPerRead: 5,
-	}
-	r, err = RequestFromReader(reader)
-	require.NoError(t, err)
-	require.NotNil(t, r)
-	assert.Equal(t, "POST", r.RequestLine.Method)
-	assert.Equal(t, "/coffee", r.RequestLine.RequestTarget)
-	assert.Equal(t, "1.1", r.RequestLine.HttpVersion)
+		require.NoError(t, err)
+		require.NotNil(t, r)
+		assert.Equal(t, "GET", r.RequestLine.Method)
+		assert.Equal(t, "/", r.RequestLine.RequestTarget)
+		assert.Equal(t, "1.1", r.RequestLine.HttpVersion)
+	})
 
-	// Test: Invalid Number of Parts in Request Line
-	// request-line = method SP request-target SP HTTP-version
-	reader = &chunkReader{
-		data:            "/coffee HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
-		numBytesPerRead: 81, // should match length of above string
-	}
-	r, err = RequestFromReader(reader)
-	require.Error(t, err)
+	t.Run("Good GET Request Line with Path", func(t *testing.T) {
+		reader := &chunkReader{
+			data:            "GET /coffee HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+			numBytesPerRead: 1,
+		}
 
-	// Test: Request line is missing
-	reader = &chunkReader{
-		data:            "\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
-		numBytesPerRead: 12,
-	}
-	r, err = RequestFromReader(reader)
-	require.Error(t, err)
+		r, err := RequestFromReader(reader)
 
-	// Test: Method is lowercase
-	reader = &chunkReader{
-		data:            "get /coffee HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
-		numBytesPerRead: 8,
-	}
-	r, err = RequestFromReader(reader)
-	require.Error(t, err)
+		require.NoError(t, err)
+		require.NotNil(t, r)
+		assert.Equal(t, "GET", r.RequestLine.Method)
+		assert.Equal(t, "/coffee", r.RequestLine.RequestTarget)
+		assert.Equal(t, "1.1", r.RequestLine.HttpVersion)
+	})
 
-	// Test: Version is other than HTTP/1.1
-	reader = &chunkReader{
-		data:            "GET /coffee UDP/2.0\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
-		numBytesPerRead: 10,
-	}
-	r, err = RequestFromReader(reader)
-	require.Error(t, err)
+	t.Run("Good POST Request Line with Path", func(t *testing.T) {
+		reader := &chunkReader{
+			data:            "POST /coffee HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+			numBytesPerRead: 5,
+		}
 
-	// Test: LF instead of CRLF character between request line and headers
-	reader = &chunkReader{
-		data:            "GET /coffee HTTP/2.0\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
-		numBytesPerRead: 4,
-	}
-	r, err = RequestFromReader(reader)
-	require.Error(t, err)
+		r, err := RequestFromReader(reader)
 
-	// Test: Out of order request line
-	reader = &chunkReader{
-		data:            "HTTP/2.0 GET /coffee \nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
-		numBytesPerRead: 1,
-	}
-	r, err = RequestFromReader(reader)
-	require.Error(t, err)
+		require.NoError(t, err)
+		require.NotNil(t, r)
+		assert.Equal(t, "POST", r.RequestLine.Method)
+		assert.Equal(t, "/coffee", r.RequestLine.RequestTarget)
+		assert.Equal(t, "1.1", r.RequestLine.HttpVersion)
+	})
+
+	t.Run("Invalid Number of Parts in Request Line", func(t *testing.T) {
+		reader := &chunkReader{
+			data:            "/coffee HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+			numBytesPerRead: 81,
+		}
+
+		_, err := RequestFromReader(reader)
+
+		require.Error(t, err)
+	})
+
+	t.Run("Request line is missing", func(t *testing.T) {
+		reader := &chunkReader{
+			data:            "\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+			numBytesPerRead: 12,
+		}
+
+		_, err := RequestFromReader(reader)
+
+		require.Error(t, err)
+	})
+
+	t.Run("Method is lowercase", func(t *testing.T) {
+		reader := &chunkReader{
+			data:            "get /coffee HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+			numBytesPerRead: 8,
+		}
+
+		_, err := RequestFromReader(reader)
+
+		require.Error(t, err)
+	})
+
+	t.Run("Version is other than HTTP/1.1", func(t *testing.T) {
+		reader := &chunkReader{
+			data:            "GET /coffee UDP/2.0\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+			numBytesPerRead: 10,
+		}
+
+		_, err := RequestFromReader(reader)
+
+		require.Error(t, err)
+	})
+
+	t.Run("LF instead of CRLF character between request line and headers", func(t *testing.T) {
+		reader := &chunkReader{
+			data:            "GET /coffee HTTP/2.0\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+			numBytesPerRead: 4,
+		}
+
+		_, err := RequestFromReader(reader)
+
+		require.Error(t, err)
+	})
+
+	t.Run("Out of order request line", func(t *testing.T) {
+		reader := &chunkReader{
+			data:            "HTTP/2.0 GET /coffee \nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+			numBytesPerRead: 1,
+		}
+
+		_, err := RequestFromReader(reader)
+
+		require.Error(t, err)
+	})
 }
 
 func TestRequestHeadersParse(t *testing.T) {
@@ -166,6 +192,65 @@ func TestRequestHeadersParse(t *testing.T) {
 		reader := &chunkReader{
 			data:            "GET / HTTP/1.1\r\nHost: localhost:42069\r\n",
 			numBytesPerRead: 2,
+		}
+		_, err := RequestFromReader(reader)
+		require.Error(t, err)
+	})
+}
+
+func TestRequestBodyParse(t *testing.T) {
+	t.Run("Standard Body", func(t *testing.T) {
+		reader := &chunkReader{
+			data: "POST /submit HTTP/1.1\r\n" +
+				"Host: localhost:42069\r\n" +
+				"Content-Length: 13\r\n" +
+				"\r\n" +
+				"hello world!\n",
+			numBytesPerRead: 3,
+		}
+		r, err := RequestFromReader(reader)
+		require.NoError(t, err)
+		require.NotNil(t, r)
+		assert.Equal(t, "hello world!\n", string(r.Body))
+	})
+
+	t.Run("No content length specified, means no body is parsed", func(t *testing.T) {
+		reader := &chunkReader{
+			data: "POST /submit HTTP/1.1\r\n" +
+				"Host: localhost:42069\r\n" +
+				"\r\n" +
+				"partial content",
+			numBytesPerRead: 3,
+		}
+		r, err := RequestFromReader(reader)
+		require.NoError(t, err)
+		require.NotNil(t, r)
+		assert.Equal(t, "", string(r.Body))
+	})
+
+	t.Run("Content length specified to 0, means no body is parsed", func(t *testing.T) {
+		reader := &chunkReader{
+			data: "POST /submit HTTP/1.1\r\n" +
+				"Host: localhost:42069\r\n" +
+				"Content-Length: 0\r\n" +
+				"\r\n" +
+				"hello world!\n",
+			numBytesPerRead: 3,
+		}
+		r, err := RequestFromReader(reader)
+		require.NoError(t, err)
+		require.NotNil(t, r)
+		assert.Equal(t, "", string(r.Body))
+	})
+
+	t.Run("Body shorter than reported content length", func(t *testing.T) {
+		reader := &chunkReader{
+			data: "POST /submit HTTP/1.1\r\n" +
+				"Host: localhost:42069\r\n" +
+				"Content-Length: 20\r\n" +
+				"\r\n" +
+				"partial content",
+			numBytesPerRead: 3,
 		}
 		_, err := RequestFromReader(reader)
 		require.Error(t, err)

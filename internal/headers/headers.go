@@ -65,6 +65,20 @@ func parseSingleFieldLineString(line string) (fieldName, fieldValue string, err 
 	return fieldName, fieldValue, nil
 }
 
+func (h Headers) Get(key string) (string, error) {
+	if len(key) == 0 {
+		return "", fmt.Errorf("Key cannot be empty")
+	}
+
+	lowercaseKey := strings.ToLower(key)
+	headerValue, ok := h[lowercaseKey]
+	if !ok {
+		return "", fmt.Errorf("Header %s does not exist", key)
+	}
+
+	return headerValue, nil
+}
+
 func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 	idx := bytes.Index(data, []byte(shared.CRLF))
 	// incomplete chunk
@@ -107,6 +121,7 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 
 		// we've reached end of field-lines within same chunk
 		if nextNewFieldIdx == 0 {
+			totalBytesRead += len(shared.CRLF)
 			return totalBytesRead, true, nil
 		}
 
