@@ -67,10 +67,12 @@ func parseSingleFieldLineString(line string) (fieldName, fieldValue string, err 
 
 func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 	idx := bytes.Index(data, []byte(shared.CRLF))
+	// incomplete chunk
 	if idx == -1 {
 		return 0, false, nil
 	}
 
+	// chunk begins with CRLF, meaning that we have no more data to check; we're done
 	if idx == 0 {
 		return len(shared.CRLF), true, nil
 	}
@@ -79,6 +81,7 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 	totalBytesRead := 0
 	for {
 		dataToProcess := data[readStartIdx:readEndIdx]
+		// as we perform CRLF lookup in our slice, we need to account for it in total bytes read
 		totalBytesRead += len(dataToProcess) + len(shared.CRLF)
 
 		dataString := string(dataToProcess)
@@ -87,6 +90,7 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 			return totalBytesRead, false, err
 		}
 
+		// merge existing field values; create new value if not yet encountered
 		if val, ok := h[fieldName]; ok {
 			h[fieldName] = strings.Join([]string{val, fieldValue}, ", ")
 		} else {
@@ -95,13 +99,20 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 
 		readStartIdx += len(dataString) + len(shared.CRLF)
 
+		// check if we have any more field-lines or end of section
 		nextNewFieldIdx := bytes.Index(data[readStartIdx:], []byte(shared.CRLF))
 		if nextNewFieldIdx == -1 {
 			break
 		}
 
+		// we've reached end of field-lines within same chunk
+		if nextNewFieldIdx == 0 {
+			return totalBytesRead, true, nil
+		}
+
 		readEndIdx += len(shared.CRLF) + nextNewFieldIdx
 
+		// end of chunk content; no symbol for end of field lines encountered
 		if readEndIdx <= readStartIdx {
 			break
 		}

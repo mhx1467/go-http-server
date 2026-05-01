@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/mhx1467/httpfromtcp/internal/headers"
 	"github.com/mhx1467/httpfromtcp/internal/shared"
 )
 
@@ -16,6 +17,7 @@ type RequestParserState int
 
 const (
 	StateInit RequestParserState = iota
+	StateParsingHeaders
 	StateDone
 )
 
@@ -27,10 +29,11 @@ type RequestLine struct {
 
 type Request struct {
 	RequestLine RequestLine
+	Headers     headers.Headers
 	ParserState RequestParserState
 }
 
-func (r *Request) parse(data []byte) (int, error) {
+func (r *Request) singleParse(data []byte) (int, error) {
 	switch r.ParserState {
 	case StateInit:
 		requestLine, n, err := parseRequestLine(data)
@@ -44,6 +47,33 @@ func (r *Request) parse(data []byte) (int, error) {
 
 		// right now we only care about request-line; therefore we are done after successfully parsing first line of the message
 		r.RequestLine = *requestLine
+		r.ParserState = StateParsingHeaders
+
+		return n, nil
+	case StateParsingHeaders:
+		headers := headers.NewHeaders()
+		n, done, err := headers.Parse(data)
+
+		if err != nil {
+			return 0, err
+		}
+
+		if n == 0 {
+			return 0, nil
+		}
+
+		if r.Headers != nil {
+			for fieldName, fieldValue := range headers {
+				r.Headers[fieldName] = fieldValue
+			}
+		} else {
+			r.Headers = headers
+		}
+
+		if !done {
+			return 0, nil
+		}
+
 		r.ParserState = StateDone
 
 		return n, nil
@@ -52,6 +82,25 @@ func (r *Request) parse(data []byte) (int, error) {
 	}
 
 	return 0, fmt.Errorf("unknown parser state encountered")
+}
+
+func (r *Request) parse(data []byte) (int, error) {
+	totalBytesParsed := 0
+	for r.ParserState != StateDone {
+		n, err := r.singleParse(data[totalBytesParsed:])
+
+		if err != nil {
+			return 0, err
+		}
+
+		if n == 0 {
+			return totalBytesParsed, nil
+		}
+
+		totalBytesParsed += n
+	}
+
+	return totalBytesParsed, nil
 }
 
 func requestLineFromString(str string) (*RequestLine, error) {
@@ -135,7 +184,6 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 			return nil, err
 		}
 
-		// at that point we should parse all of raw data that we have in buffer; we can re-allocate it back to the smallest possible unit
 		if bytesParsed > 0 {
 			copy(buff, buff[bytesParsed:indexToRead])
 			indexToRead -= bytesParsed

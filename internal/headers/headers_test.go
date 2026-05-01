@@ -18,7 +18,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NotNil(t, headers)
 		assert.Equal(t, "localhost:42069", headers["host"])
 		assert.Equal(t, len("Host:localhost:42069\r\n"), n)
-		assert.False(t, done)
+		assert.True(t, done)
 	})
 
 	t.Run("Valid single header - whitespace before field value", func(t *testing.T) {
@@ -31,7 +31,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NotNil(t, headers)
 		assert.Equal(t, "localhost:42069", headers["host"])
 		assert.Equal(t, len("Host: localhost:42069\r\n"), n)
-		assert.False(t, done)
+		assert.True(t, done)
 	})
 
 	t.Run("Valid single header - trims surrounding whitespace from field value", func(t *testing.T) {
@@ -44,7 +44,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NotNil(t, headers)
 		assert.Equal(t, "localhost:42069", headers["host"])
 		assert.Equal(t, len("Host:     localhost:42069     \r\n"), n)
-		assert.False(t, done)
+		assert.True(t, done)
 	})
 
 	t.Run("Valid many headers", func(t *testing.T) {
@@ -58,7 +58,7 @@ func TestNewHeaders(t *testing.T) {
 		assert.Equal(t, "localhost:42069", headers["host"])
 		assert.Equal(t, "test", headers["user-agent"])
 		assert.Equal(t, len("Host: localhost:42069\r\nUser-Agent: test\r\n"), n)
-		assert.False(t, done)
+		assert.True(t, done)
 	})
 
 	t.Run("Valid header - empty", func(t *testing.T) {
@@ -83,7 +83,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NotNil(t, headers)
 		assert.Equal(t, "text/plain", headers["content-type"])
 		assert.Equal(t, len("Content-Type: text/plain\r\n"), n)
-		assert.False(t, done)
+		assert.True(t, done)
 	})
 
 	t.Run("Valid single header - colon inside field value", func(t *testing.T) {
@@ -96,7 +96,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NotNil(t, headers)
 		assert.Equal(t, "localhost:42069", headers["host"])
 		assert.Equal(t, len("Host: localhost:42069\r\n"), n)
-		assert.False(t, done)
+		assert.True(t, done)
 	})
 
 	t.Run("Valid single header - whitespace-only field value", func(t *testing.T) {
@@ -109,7 +109,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NotNil(t, headers)
 		assert.Equal(t, "", headers["host"])
 		assert.Equal(t, len("Host:     \r\n"), n)
-		assert.False(t, done)
+		assert.True(t, done)
 	})
 
 	t.Run("Valid single header - no field value", func(t *testing.T) {
@@ -122,7 +122,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NotNil(t, headers)
 		assert.Equal(t, "", headers["host"])
 		assert.Equal(t, len("Host:\r\n"), n)
-		assert.False(t, done)
+		assert.True(t, done)
 	})
 
 	t.Run("Valid same header multiple times", func(t *testing.T) {
@@ -135,7 +135,7 @@ func TestNewHeaders(t *testing.T) {
 		require.NotNil(t, headers)
 		assert.Equal(t, "localhost:42069, 127.0.0.1, 192.168.0.1", headers["host"])
 		assert.Equal(t, len("Host: localhost:42069\r\nHost: 127.0.0.1\r\nHost: 192.168.0.1\r\n"), n)
-		assert.False(t, done)
+		assert.True(t, done)
 	})
 
 	t.Run("Invalid single header - whitespaces before field-name", func(t *testing.T) {
