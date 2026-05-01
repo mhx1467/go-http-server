@@ -6,10 +6,11 @@ import (
 	"io"
 	"strings"
 	"unicode"
+
+	"github.com/mhx1467/httpfromtcp/internal/shared"
 )
 
 const BUFF_SIZE = 8
-const CRLF = "\r\n"
 
 type RequestParserState int
 
@@ -85,7 +86,7 @@ func requestLineFromString(str string) (*RequestLine, error) {
 }
 
 func parseRequestLine(data []byte) (requestLine *RequestLine, n int, err error) {
-	idx := bytes.Index(data, []byte(CRLF))
+	idx := bytes.Index(data, []byte(shared.CRLF))
 	if idx == -1 {
 		// assuming data is a stream, we are not returning error here, as we can possibly get CRLF in next batch
 		return nil, 0, nil
@@ -97,7 +98,7 @@ func parseRequestLine(data []byte) (requestLine *RequestLine, n int, err error) 
 	if err != nil {
 		return nil, 0, err
 	}
-	bytesRead := len(data[:idx]) + len(CRLF)
+	bytesRead := len(data[:idx]) + len(shared.CRLF)
 
 	return requestLine, bytesRead, nil
 }
