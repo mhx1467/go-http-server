@@ -99,6 +99,32 @@ func TestNewHeaders(t *testing.T) {
 		assert.False(t, done)
 	})
 
+	t.Run("Valid single header - whitespace-only field value", func(t *testing.T) {
+		headers := NewHeaders()
+		data := []byte("Host:     \r\n\r\n")
+
+		n, done, err := headers.Parse(data)
+
+		require.NoError(t, err)
+		require.NotNil(t, headers)
+		assert.Equal(t, "", headers["Host"])
+		assert.Equal(t, len("Host:     \r\n"), n)
+		assert.False(t, done)
+	})
+
+	t.Run("Valid single header - no field value", func(t *testing.T) {
+		headers := NewHeaders()
+		data := []byte("Host:\r\n\r\n")
+
+		n, done, err := headers.Parse(data)
+
+		require.NoError(t, err)
+		require.NotNil(t, headers)
+		assert.Equal(t, "", headers["Host"])
+		assert.Equal(t, len("Host:\r\n"), n)
+		assert.False(t, done)
+	})
+
 	t.Run("Invalid single header - whitespaces before field-name", func(t *testing.T) {
 		headers := NewHeaders()
 		data := []byte(" Host: localhost:42069\r\n\r\n")
@@ -116,26 +142,6 @@ func TestNewHeaders(t *testing.T) {
 
 		require.Error(t, err)
 		assert.EqualError(t, err, "Field name cannot include any whitespaces")
-	})
-
-	t.Run("Invalid single header - no field value", func(t *testing.T) {
-		headers := NewHeaders()
-		data := []byte("Host:\r\n\r\n")
-
-		_, _, err := headers.Parse(data)
-
-		require.Error(t, err)
-		assert.EqualError(t, err, "Empty field value")
-	})
-
-	t.Run("Invalid single header - whitespace-only field value", func(t *testing.T) {
-		headers := NewHeaders()
-		data := []byte("Host:     \r\n\r\n")
-
-		_, _, err := headers.Parse(data)
-
-		require.Error(t, err)
-		assert.EqualError(t, err, "Empty field value")
 	})
 
 	t.Run("Invalid single header - missing colon", func(t *testing.T) {

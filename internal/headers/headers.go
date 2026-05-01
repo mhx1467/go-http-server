@@ -31,18 +31,12 @@ func parseFieldName(name string) (string, error) {
 	return name, nil
 }
 func parseFieldValue(value string) (string, error) {
-	trimmedVal := strings.TrimSpace(value)
-
-	if len(trimmedVal) < 1 {
-		return "", fmt.Errorf("Empty field value")
-	}
-
-	return trimmedVal, nil
+	return strings.TrimSpace(value), nil
 }
 
 func parseSingleFieldLineString(line string) (fieldName, fieldValue string, err error) {
 	idx := strings.Index(line, FIELD_LINE_PARTS_SEP)
-	if idx < 0 || idx > len(line) {
+	if idx < 0 {
 		return "", "", fmt.Errorf("Invalid field-line format. Expected format: <field-name>:OWS<field-value>OWS. Received: %s", line)
 	}
 
@@ -87,9 +81,15 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 		h[fieldName] = fieldValue
 
 		readStartIdx += len(dataString) + len(shared.CRLF)
-		readEndIdx += len(shared.CRLF) + bytes.Index(data[readStartIdx:], []byte(shared.CRLF))
 
-		if readStartIdx >= len(data) || readEndIdx >= len(data) || readEndIdx <= readStartIdx {
+		nextNewFieldIdx := bytes.Index(data[readStartIdx:], []byte(shared.CRLF))
+		if nextNewFieldIdx == -1 {
+			break
+		}
+
+		readEndIdx += len(shared.CRLF) + nextNewFieldIdx
+
+		if readEndIdx <= readStartIdx {
 			break
 		}
 	}
