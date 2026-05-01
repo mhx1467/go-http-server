@@ -87,7 +87,11 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 			return totalBytesRead, false, err
 		}
 
-		h[fieldName] = fieldValue
+		if val, ok := h[fieldName]; ok {
+			h[fieldName] = strings.Join([]string{val, fieldValue}, ", ")
+		} else {
+			h[fieldName] = fieldValue
+		}
 
 		readStartIdx += len(dataString) + len(shared.CRLF)
 

@@ -125,6 +125,19 @@ func TestNewHeaders(t *testing.T) {
 		assert.False(t, done)
 	})
 
+	t.Run("Valid same header multiple times", func(t *testing.T) {
+		headers := NewHeaders()
+		data := []byte("Host: localhost:42069\r\nHost: 127.0.0.1\r\nHost: 192.168.0.1\r\n\r\n")
+
+		n, done, err := headers.Parse(data)
+
+		require.NoError(t, err)
+		require.NotNil(t, headers)
+		assert.Equal(t, "localhost:42069, 127.0.0.1, 192.168.0.1", headers["host"])
+		assert.Equal(t, len("Host: localhost:42069\r\nHost: 127.0.0.1\r\nHost: 192.168.0.1\r\n"), n)
+		assert.False(t, done)
+	})
+
 	t.Run("Invalid single header - whitespaces before field-name", func(t *testing.T) {
 		headers := NewHeaders()
 		data := []byte(" Host: localhost:42069\r\n\r\n")
