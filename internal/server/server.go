@@ -31,7 +31,7 @@ func Serve(port int, handler Handler) (*Server, error) {
 	}
 
 	server.Listener = listener
-	server.listen()
+	go server.listen()
 
 	server.IsClosed.Store(false)
 
@@ -58,7 +58,12 @@ func (s *Server) handle(conn net.Conn) error {
 
 	r, err := request.RequestFromReader(conn)
 	if err != nil {
-		return err
+		hErr := &HandlerError{
+			StatusCode:    response.StatusInternalServerError,
+			StatusMessage: err.Error(),
+		}
+
+		return hErr.Write(conn)
 	}
 
 	var buf bytes.Buffer
@@ -87,22 +92,20 @@ func (s *Server) handle(conn net.Conn) error {
 }
 
 func (s *Server) listen() {
-	go func() {
-		for {
-			if s.IsClosed.Load() == true {
-				log.Fatal("Tried handling request via already closed connection")
-			}
-
-			conn, err := s.Listener.Accept()
-			if err != nil {
-				log.Fatal(err)
-			}
-
-			err = s.handle(conn)
-			if err != nil {
-				log.Printf("Failed to handle incoming request: %v\n", err)
-			}
-
+	for {
+		if s.IsClosed.Load() == true {
+			log.Fatal("Tried handling request via already closed connection")
 		}
-	}()
+
+		conn, err := s.Listener.Accept()
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		err = s.handle(conn)
+		if err != nil {
+			log.Printf("Failed to handle incoming request: %v\n", err)
+		}
+
+	}
 }
