@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"log"
@@ -10,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/mhx1467/httpfromtcp/internal/headers"
 	"github.com/mhx1467/httpfromtcp/internal/request"
 	"github.com/mhx1467/httpfromtcp/internal/response"
 	"github.com/mhx1467/httpfromtcp/internal/server"
@@ -72,7 +75,7 @@ func htmlDemoHandler(w response.Writer, req *request.Request) {
 	}
 }
 
-func proxyDemoHandler(w response.Writer, req *request.Request) {
+func simpleProxyDemoHandler(w response.Writer, req *request.Request) {
 	rawPath := strings.TrimPrefix(req.RequestLine.RequestTarget, "/httpbin/")
 	resp, err := http.Get(fmt.Sprintf("https://httpbin.org/%s", rawPath))
 	if err != nil {
@@ -108,9 +111,67 @@ func proxyDemoHandler(w response.Writer, req *request.Request) {
 	}
 }
 
+func proxyHandlerWithTrailers(w response.Writer, req *request.Request) {
+	rawPath := strings.TrimPrefix(req.RequestLine.RequestTarget, "/httpbin/")
+	resp, err := http.Get(fmt.Sprintf("https://httpbin.org/%s", rawPath))
+	if err != nil {
+		return
+	}
+	defer resp.Body.Close()
+
+	respHeaders := response.GetDefaultHeaders(0) // placeholder 0, as we will override it below
+	respHeaders.Delete("Content-Length")
+	respHeaders.Set("Transfer-Encoding", "chunked")
+	respHeaders.Set("Trailer", "X-Content-Sha256, X-Content-Length")
+
+	w.WriteStatusLine(response.StatusOK)
+	w.WriteHeaders(respHeaders)
+
+	b := make([]byte, 1024)
+	h := sha256.New()
+	totalBytes := 0
+	for {
+		n, err := resp.Body.Read(b)
+
+		if n > 0 {
+			totalBytes += n
+			chunk := b[:n]
+
+			if _, err = h.Write(chunk); err != nil {
+				return
+			}
+
+			if _, werr := w.WriteChunkedBody(b[:n]); werr != nil {
+				return
+			}
+		}
+
+		if err != nil {
+			if err == io.EOF {
+				if _, werr := w.WriteChunkedBodyDone(nil); werr != nil {
+					return
+				}
+
+				checksum := hex.EncodeToString(h.Sum(nil))
+				trailerHeaders := headers.NewHeaders()
+				trailerHeaders["X-Content-Sha256"] = checksum
+				trailerHeaders["X-Content-Length"] = fmt.Sprint(totalBytes)
+
+				w.WriteTrailer(trailerHeaders)
+			}
+			return
+		}
+	}
+}
+
 func demoHandler(w response.Writer, req *request.Request) {
+	if strings.HasPrefix(req.RequestLine.RequestTarget, "/httpbin/html") {
+		proxyHandlerWithTrailers(w, req)
+		return
+	}
+
 	if strings.HasPrefix(req.RequestLine.RequestTarget, "/httpbin/") {
-		proxyDemoHandler(w, req)
+		simpleProxyDemoHandler(w, req)
 		return
 	}
 

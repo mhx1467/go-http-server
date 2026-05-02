@@ -30,6 +30,7 @@ const (
 	WriterStateHeaders
 	WriterStateBody
 	WriterStateDone
+	WriterStateDoneFinalized
 )
 
 type Writer struct {
@@ -70,20 +71,7 @@ func (w *Writer) WriteHeaders(headers headers.Headers) error {
 		return fmt.Errorf("Tried to write headers in invalid writer state")
 	}
 
-	for headerName, headerValue := range headers {
-		// white space before actual value is allowed by RFC 9110
-		fieldLine := fmt.Sprintf("%s: %s%s", headerName, headerValue, shared.CRLF)
-		_, err := w.internalWriter.Write([]byte(fieldLine))
-		if err != nil {
-			return err
-		}
-	}
-
-	// additional CRLF to mark end of headers section
-	_, err := w.internalWriter.Write([]byte(shared.CRLF))
-	if err != nil {
-		return err
-	}
+	w.writeHeadersBase(headers)
 
 	w.state = WriterStateBody
 
@@ -133,7 +121,7 @@ func (w *Writer) WriteChunkedBodyDone(body []byte) (int, error) {
 	if w.state != WriterStateBody {
 		return 0, fmt.Errorf("Tried to write body in invalid writer state")
 	}
-	n, err := w.internalWriter.Write([]byte("0\r\n\r\n"))
+	n, err := w.internalWriter.Write([]byte("0\r\n"))
 	if err != nil {
 		return 0, err
 	}
@@ -141,6 +129,56 @@ func (w *Writer) WriteChunkedBodyDone(body []byte) (int, error) {
 	w.state = WriterStateDone
 
 	return n, nil
+}
+
+func (w *Writer) WriteTrailer(headers headers.Headers) error {
+	if w.state != WriterStateDone {
+		return fmt.Errorf("Tried to write trailer headers in invalid writer state")
+	}
+
+	err := w.writeHeadersBase(headers)
+	if err != nil {
+		return err
+	}
+
+	return w.Finalize()
+}
+
+func (w *Writer) Finalize() error {
+	if w.state == WriterStateDoneFinalized {
+		return nil
+	}
+
+	if w.state != WriterStateDone {
+		return nil
+	}
+
+	_, err := w.internalWriter.Write([]byte("\r\n"))
+	if err != nil {
+		return err
+	}
+
+	w.state = WriterStateDoneFinalized
+	return nil
+}
+
+func (w *Writer) writeHeadersBase(headers headers.Headers) error {
+	for headerName, headerValue := range headers {
+		// white space before actual value is allowed by RFC 9110
+		fieldLine := fmt.Sprintf("%s: %s%s", headerName, headerValue, shared.CRLF)
+		_, err := w.internalWriter.Write([]byte(fieldLine))
+		if err != nil {
+			return err
+		}
+	}
+
+	// additional CRLF to mark end of headers section
+	_, err := w.internalWriter.Write([]byte(shared.CRLF))
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 func GetDefaultHeaders(contentLen int) headers.Headers {

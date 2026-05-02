@@ -54,7 +54,9 @@ func (s *Server) Close() error {
 
 func (s *Server) handle(conn net.Conn) error {
 	defer conn.Close()
+
 	w := response.NewWriter(conn)
+	defer w.Finalize()
 
 	r, err := request.RequestFromReader(conn)
 	if err != nil {
