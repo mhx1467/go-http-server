@@ -3,6 +3,7 @@ package response
 import (
 	"fmt"
 	"io"
+	"strconv"
 
 	"github.com/mhx1467/httpfromtcp/internal/headers"
 	"github.com/mhx1467/httpfromtcp/internal/shared"
@@ -96,6 +97,43 @@ func (w *Writer) WriteBody(body []byte) (int, error) {
 	}
 
 	n, err := w.internalWriter.Write(body)
+	if err != nil {
+		return 0, err
+	}
+
+	w.state = WriterStateDone
+
+	return n, nil
+}
+
+func (w *Writer) WriteChunkedBody(body []byte) (int, error) {
+	if w.state != WriterStateBody {
+		return 0, fmt.Errorf("Tried to write body in invalid writer state")
+	}
+
+	dataSizeHex := strconv.FormatInt(int64(len(body)), 16)
+
+	chunkParts := [][]byte{
+		[]byte(dataSizeHex),
+		[]byte(shared.CRLF),
+		body,
+		[]byte(shared.CRLF),
+	}
+
+	for _, chunk := range chunkParts {
+		if _, err := w.internalWriter.Write(chunk); err != nil {
+			return 0, err
+		}
+	}
+
+	return 0, nil
+}
+
+func (w *Writer) WriteChunkedBodyDone(body []byte) (int, error) {
+	if w.state != WriterStateBody {
+		return 0, fmt.Errorf("Tried to write body in invalid writer state")
+	}
+	n, err := w.internalWriter.Write([]byte("0\r\n\r\n"))
 	if err != nil {
 		return 0, err
 	}

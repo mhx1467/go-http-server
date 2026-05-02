@@ -46,6 +46,17 @@ func (h Headers) Set(key string, value string) error {
 
 }
 
+func (h Headers) Delete(key string) error {
+	if key == "" {
+		return fmt.Errorf("key cannot be empty")
+	}
+
+	lowercaseKey := strings.ToLower(key)
+	delete(h, lowercaseKey)
+
+	return nil
+}
+
 func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 	idx := bytes.Index(data, []byte(shared.CRLF))
 	// incomplete chunk
