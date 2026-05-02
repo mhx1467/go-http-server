@@ -20,51 +20,6 @@ func NewHeaders() Headers {
 	return make(Headers)
 }
 
-func parseFieldName(name string) (string, error) {
-	if len(name) < 1 {
-		return "", fmt.Errorf("Field name cannot be empty")
-	}
-
-	for _, r := range name {
-		if unicode.IsSpace(r) {
-			return "", fmt.Errorf("Field name cannot include any whitespaces")
-		}
-	}
-
-	if match := FIELD_NAME_REGEX.Match([]byte(name)); !match {
-		return "", fmt.Errorf("Invalid field name. Refer RFC 9110 section 5.1 and 5.6.2 for valid field-name format.")
-	}
-
-	lowerCaseName := strings.ToLower(name)
-
-	return lowerCaseName, nil
-}
-func parseFieldValue(value string) (string, error) {
-	return strings.TrimSpace(value), nil
-}
-
-func parseSingleFieldLineString(line string) (fieldName, fieldValue string, err error) {
-	idx := strings.Index(line, FIELD_LINE_PARTS_SEP)
-	if idx < 0 {
-		return "", "", fmt.Errorf("Invalid field-line format. Expected format: <field-name>:OWS<field-value>OWS. Received: %s", line)
-	}
-
-	parts := []string{line[:idx], line[idx+1:]}
-
-	fieldName, err = parseFieldName(parts[0])
-	if err != nil {
-		return "", "", err
-	}
-
-	fieldValue, err = parseFieldValue(parts[1])
-
-	if err != nil {
-		return "", "", err
-	}
-
-	return fieldName, fieldValue, nil
-}
-
 func (h Headers) Get(key string) (string, error) {
 	if len(key) == 0 {
 		return "", fmt.Errorf("Key cannot be empty")
@@ -77,6 +32,18 @@ func (h Headers) Get(key string) (string, error) {
 	}
 
 	return headerValue, nil
+}
+
+func (h Headers) Set(key string, value string) error {
+	if len(key) == 0 {
+		return fmt.Errorf("Key cannot be empty")
+	}
+
+	lowercaseKey := strings.ToLower(key)
+	h[lowercaseKey] = value
+
+	return nil
+
 }
 
 func (h Headers) Parse(data []byte) (n int, done bool, err error) {
@@ -134,4 +101,49 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 	}
 
 	return totalBytesRead, false, nil
+}
+
+func parseFieldName(name string) (string, error) {
+	if len(name) < 1 {
+		return "", fmt.Errorf("Field name cannot be empty")
+	}
+
+	for _, r := range name {
+		if unicode.IsSpace(r) {
+			return "", fmt.Errorf("Field name cannot include any whitespaces")
+		}
+	}
+
+	if match := FIELD_NAME_REGEX.Match([]byte(name)); !match {
+		return "", fmt.Errorf("Invalid field name. Refer RFC 9110 section 5.1 and 5.6.2 for valid field-name format.")
+	}
+
+	lowerCaseName := strings.ToLower(name)
+
+	return lowerCaseName, nil
+}
+func parseFieldValue(value string) (string, error) {
+	return strings.TrimSpace(value), nil
+}
+
+func parseSingleFieldLineString(line string) (fieldName, fieldValue string, err error) {
+	idx := strings.Index(line, FIELD_LINE_PARTS_SEP)
+	if idx < 0 {
+		return "", "", fmt.Errorf("Invalid field-line format. Expected format: <field-name>:OWS<field-value>OWS. Received: %s", line)
+	}
+
+	parts := []string{line[:idx], line[idx+1:]}
+
+	fieldName, err = parseFieldName(parts[0])
+	if err != nil {
+		return "", "", err
+	}
+
+	fieldValue, err = parseFieldValue(parts[1])
+
+	if err != nil {
+		return "", "", err
+	}
+
+	return fieldName, fieldValue, nil
 }

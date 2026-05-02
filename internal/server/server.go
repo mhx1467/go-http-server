@@ -5,6 +5,8 @@ import (
 	"log"
 	"net"
 	"sync/atomic"
+
+	"github.com/mhx1467/httpfromtcp/internal/response"
 )
 
 type Server struct {
@@ -35,17 +37,12 @@ func Serve(port int) (*Server, error) {
 func (s *Server) handle(conn net.Conn) error {
 	defer conn.Close()
 
-	// dummy read for now to satisfy curl
-	buf := make([]byte, 1024)
-	_, _ = conn.Read(buf)
+	err := response.WriteStatusLine(conn, response.StatusOK)
+	if err != nil {
+		return err
+	}
 
-	responseString := "HTTP/1.1 200 OK\r\n" +
-		"Content-Type: text/plain\r\n" +
-		"Content-Length: 13\r\n" +
-		"\r\n" +
-		"Hello World!"
-
-	_, err := conn.Write([]byte(responseString))
+	err = response.WriteHeaders(conn, response.GetDefaultHeaders(0))
 	if err != nil {
 		return err
 	}
