@@ -37,6 +37,10 @@ func WriteStatusLine(w io.Writer, statusCode StatusCode) error {
 	return nil
 }
 
+func WriteBody(w io.Writer, body []byte) (int, error) {
+	return w.Write(body)
+}
+
 func GetDefaultHeaders(contentLen int) headers.Headers {
 	headers := headers.NewHeaders()
 	headers.Set("Content-Length", fmt.Sprint(contentLen))

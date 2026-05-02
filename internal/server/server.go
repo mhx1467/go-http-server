@@ -1,24 +1,28 @@
 package server
 
 import (
+	"bytes"
 	"fmt"
 	"log"
 	"net"
 	"sync/atomic"
 
+	"github.com/mhx1467/httpfromtcp/internal/request"
 	"github.com/mhx1467/httpfromtcp/internal/response"
 )
 
 type Server struct {
-	Port     int
-	Listener net.Listener
-	IsClosed atomic.Bool
+	Port        int
+	Listener    net.Listener
+	IsClosed    atomic.Bool
+	HandlerFunc Handler
 }
 
-func Serve(port int) (*Server, error) {
+func Serve(port int, handler Handler) (*Server, error) {
 	server := &Server{
-		Port:     port,
-		IsClosed: atomic.Bool{},
+		Port:        port,
+		IsClosed:    atomic.Bool{},
+		HandlerFunc: handler,
 	}
 
 	listener, err := net.Listen("tcp4", fmt.Sprintf("localhost:%d", server.Port))
@@ -34,15 +38,47 @@ func Serve(port int) (*Server, error) {
 	return server, nil
 }
 
-func (s *Server) handle(conn net.Conn) error {
-	defer conn.Close()
+func (s *Server) Close() error {
+	if s.Listener == nil {
+		return fmt.Errorf("Server has no active listener")
+	}
 
-	err := response.WriteStatusLine(conn, response.StatusOK)
+	err := s.Listener.Close()
 	if err != nil {
 		return err
 	}
 
-	err = response.WriteHeaders(conn, response.GetDefaultHeaders(0))
+	s.IsClosed.Store(true)
+
+	return nil
+}
+
+func (s *Server) handle(conn net.Conn) error {
+	defer conn.Close()
+
+	r, err := request.RequestFromReader(conn)
+	if err != nil {
+		return err
+	}
+
+	var buf bytes.Buffer
+	handlerError := s.HandlerFunc(&buf, r)
+
+	if handlerError != nil {
+		return handlerError.Write(conn)
+	}
+
+	err = response.WriteStatusLine(conn, response.StatusOK)
+	if err != nil {
+		return err
+	}
+
+	err = response.WriteHeaders(conn, response.GetDefaultHeaders(buf.Len()))
+	if err != nil {
+		return err
+	}
+
+	_, err = response.WriteBody(conn, buf.Bytes())
 	if err != nil {
 		return err
 	}
@@ -69,19 +105,4 @@ func (s *Server) listen() {
 
 		}
 	}()
-}
-
-func (s *Server) Close() error {
-	if s.Listener == nil {
-		return fmt.Errorf("Server has no active listener")
-	}
-
-	err := s.Listener.Close()
-	if err != nil {
-		return err
-	}
-
-	s.IsClosed.Store(true)
-
-	return nil
 }
