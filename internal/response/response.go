@@ -16,29 +16,93 @@ const (
 	StatusInternalServerError StatusCode = 500
 )
 
-var statusCodeToMessageMap = map[StatusCode]string{
+var StatusCodeToMessageMap = map[StatusCode]string{
 	StatusOK:                  "OK",
 	StatusBadRequest:          "Bad Request",
 	StatusInternalServerError: "Internal Server Error",
 }
 
-func WriteStatusLine(w io.Writer, statusCode StatusCode) error {
-	statusCodeMessage, ok := statusCodeToMessageMap[statusCode]
+type WriterState int
+
+const (
+	WriterStateStatusLine WriterState = iota
+	WriterStateHeaders
+	WriterStateBody
+	WriterStateDone
+)
+
+type Writer struct {
+	state          WriterState
+	internalWriter io.Writer
+}
+
+func NewWriter(w io.Writer) Writer {
+	return Writer{
+		state:          WriterStateStatusLine,
+		internalWriter: w,
+	}
+}
+
+func (w *Writer) WriteStatusLine(statusCode StatusCode) error {
+	if w.state != WriterStateStatusLine {
+		return fmt.Errorf("Tried to write status line in invalid writer state")
+	}
+
+	statusCodeMessage, ok := StatusCodeToMessageMap[statusCode]
 	if !ok {
 		statusCodeMessage = ""
 	}
 
 	statusLine := fmt.Sprintf("HTTP/1.1 %d%s%s", statusCode, " "+statusCodeMessage, shared.CRLF)
-	_, err := w.Write([]byte(statusLine))
+	_, err := w.internalWriter.Write([]byte(statusLine))
 	if err != nil {
 		return err
 	}
 
+	w.state = WriterStateHeaders
+
 	return nil
 }
 
-func WriteBody(w io.Writer, body []byte) (int, error) {
-	return w.Write(body)
+func (w *Writer) WriteHeaders(headers headers.Headers) error {
+	if w.state != WriterStateHeaders {
+		return fmt.Errorf("Tried to write headers in invalid writer state")
+	}
+
+	for headerName, headerValue := range headers {
+		// white space before actual value is allowed by RFC 9110
+		fieldLine := fmt.Sprintf("%s: %s%s", headerName, headerValue, shared.CRLF)
+		_, err := w.internalWriter.Write([]byte(fieldLine))
+		if err != nil {
+			return err
+		}
+	}
+
+	// additional CRLF to mark end of headers section
+	_, err := w.internalWriter.Write([]byte(shared.CRLF))
+	if err != nil {
+		return err
+	}
+
+	w.state = WriterStateBody
+
+	return nil
+
+}
+
+func (w *Writer) WriteBody(body []byte) (int, error) {
+	if w.state != WriterStateBody {
+		return 0, fmt.Errorf("Tried to write body in invalid writer state")
+	}
+
+	n, err := w.internalWriter.Write(body)
+	if err != nil {
+		return 0, err
+	}
+
+	w.state = WriterStateDone
+
+	return n, nil
 }
 
 func GetDefaultHeaders(contentLen int) headers.Headers {
@@ -48,24 +112,4 @@ func GetDefaultHeaders(contentLen int) headers.Headers {
 	headers.Set("Content-Type", "text/plain")
 
 	return headers
-}
-
-func WriteHeaders(w io.Writer, headers headers.Headers) error {
-	for headerName, headerValue := range headers {
-		// white space before actual value is allowed by RFC 9110
-		fieldLine := fmt.Sprintf("%s: %s%s", headerName, headerValue, shared.CRLF)
-		_, err := w.Write([]byte(fieldLine))
-		if err != nil {
-			return err
-		}
-	}
-
-	// additional CRLF to mark end of headers section
-	_, err := w.Write([]byte(shared.CRLF))
-	if err != nil {
-		return err
-	}
-
-	return nil
-
 }

@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"fmt"
 	"log"
 	"net"
@@ -55,38 +54,28 @@ func (s *Server) Close() error {
 
 func (s *Server) handle(conn net.Conn) error {
 	defer conn.Close()
+	w := response.NewWriter(conn)
 
 	r, err := request.RequestFromReader(conn)
 	if err != nil {
-		hErr := &HandlerError{
-			StatusCode:    response.StatusInternalServerError,
-			StatusMessage: err.Error(),
+		errorMessage := err.Error()
+
+		if writeErr := w.WriteStatusLine(response.StatusInternalServerError); writeErr != nil {
+			return writeErr
 		}
 
-		return hErr.Write(conn)
+		if writeErr := w.WriteHeaders(response.GetDefaultHeaders(len(errorMessage))); writeErr != nil {
+			return writeErr
+		}
+
+		if _, writeErr := w.WriteBody([]byte(errorMessage)); writeErr != nil {
+			return writeErr
+		}
+
+		return nil
 	}
 
-	var buf bytes.Buffer
-	handlerError := s.HandlerFunc(&buf, r)
-
-	if handlerError != nil {
-		return handlerError.Write(conn)
-	}
-
-	err = response.WriteStatusLine(conn, response.StatusOK)
-	if err != nil {
-		return err
-	}
-
-	err = response.WriteHeaders(conn, response.GetDefaultHeaders(buf.Len()))
-	if err != nil {
-		return err
-	}
-
-	_, err = response.WriteBody(conn, buf.Bytes())
-	if err != nil {
-		return err
-	}
+	s.HandlerFunc(w, r)
 
 	return nil
 }

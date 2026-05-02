@@ -1,7 +1,7 @@
 package main
 
 import (
-	"io"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -14,24 +14,59 @@ import (
 
 const port = 42069
 
-func dummyHandler(w io.Writer, req *request.Request) *server.HandlerError {
-	if req.RequestLine.RequestTarget == "/yourproblem" {
-		return &server.HandlerError{
-			StatusCode:    response.StatusBadRequest,
-			StatusMessage: "Your problem is not my problem\n",
-		}
+func dummyHandler(w response.Writer, req *request.Request) {
+	var (
+		statusCode  response.StatusCode
+		bodyMessage string
+	)
+
+	switch req.RequestLine.RequestTarget {
+	case "/yourproblem":
+		statusCode = response.StatusBadRequest
+		bodyMessage = "Your request honestly kinda sucked."
+	case "/myproblem":
+		statusCode = response.StatusInternalServerError
+		bodyMessage = "Okay, you know what? This one is on me."
+	default:
+		statusCode = response.StatusOK
+		bodyMessage = "Your request was an absolute banger."
 	}
 
-	if req.RequestLine.RequestTarget == "/myproblem" {
-		return &server.HandlerError{
-			StatusCode:    response.StatusInternalServerError,
-			StatusMessage: "Woopsie, my bad\n",
-		}
+	statusMessage := response.StatusCodeToMessageMap[statusCode]
+
+	htmlContent := fmt.Sprintf(`<!DOCTYPE html>
+<html>
+  <head>
+    <title>%d %s</title>
+  </head>
+  <body>
+    <h1>%s</h1>
+    <p>%s</p>
+  </body>
+</html>`,
+		statusCode,
+		statusMessage,
+		statusMessage,
+		bodyMessage,
+	)
+
+	if err := w.WriteStatusLine(statusCode); err != nil {
+		log.Println("write status line:", err)
+		return
 	}
 
-	w.Write([]byte("All good, frfr\n"))
+	headers := response.GetDefaultHeaders(len(htmlContent))
+	headers.Set("Content-Type", "text/html")
 
-	return nil
+	if err := w.WriteHeaders(headers); err != nil {
+		log.Println("write headers:", err)
+		return
+	}
+
+	if _, err := w.WriteBody([]byte(htmlContent)); err != nil {
+		log.Println("write body:", err)
+		return
+	}
 }
 
 func main() {
